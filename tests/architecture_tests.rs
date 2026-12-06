@@ -379,7 +379,7 @@ fn first_run_has_no_turbo_mapping_or_preset() {
 
 #[test]
 fn trigger_rumble_config_round_trips_independent_settings() {
-    use sorahk::config::{AppConfig, TriggerMotorConfig, TriggerRumbleMode};
+    use sorahk::config::{AppConfig, TriggerCurvePoint, TriggerMotorConfig, TriggerRumbleMode};
 
     let mut config = AppConfig::default();
     config.trigger_rumble.left = TriggerMotorConfig {
@@ -387,7 +387,14 @@ fn trigger_rumble_config_round_trips_independent_settings() {
         ..TriggerMotorConfig::default()
     };
     config.trigger_rumble.right = TriggerMotorConfig {
-        min_strength: 12, max_strength: 70, ..TriggerMotorConfig::default()
+        min_strength: 12,
+        max_strength: 70,
+        curve_points: Some([
+            TriggerCurvePoint { travel_pct: 100.0, strength_pct: 0.0 },
+            TriggerCurvePoint { travel_pct: 32.5, strength_pct: 55.0 },
+            TriggerCurvePoint { travel_pct: 0.0, strength_pct: 100.0 },
+        ]),
+        ..TriggerMotorConfig::default()
     };
     let saved = toml::to_string(&config).unwrap();
     let restored: AppConfig = toml::from_str(&saved).unwrap();
@@ -400,6 +407,8 @@ fn trigger_rumble_config_round_trips_independent_settings() {
     assert_eq!(restored.trigger_rumble.left.travel_start, 10);
     assert_eq!(restored.trigger_rumble.left.travel_end, 80);
     assert_eq!(restored.trigger_rumble.right.min_strength, 12);
+    assert_eq!(restored.trigger_rumble.left.curve_points, None);
+    assert_eq!(restored.trigger_rumble.right.curve_points, config.trigger_rumble.right.curve_points);
 
     let old_style: TriggerMotorConfig = toml::from_str(
         "enabled = true\nstrength = 10\npulse_ms = 210\nrelease_ms = 0\nmode = 'pulse'",

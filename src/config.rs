@@ -2088,8 +2088,13 @@ where
     sorted.serialize(s)
 }
 
-/// Xbox LT and RT each have their own switch and motor strength.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+mod trigger_curve;
+
+pub use trigger_curve::TriggerCurvePoint;
+pub(crate) use trigger_curve::TriggerCurve;
+
+/// Xbox LT and RT each have their own switch and response curve.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TriggerRumbleConfig {
     pub left: TriggerMotorConfig,
@@ -2104,7 +2109,7 @@ pub enum TriggerRumbleMode {
     Pulse,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct TriggerMotorConfig {
     pub enabled: bool,
@@ -2117,6 +2122,8 @@ pub struct TriggerMotorConfig {
     pub mode: TriggerRumbleMode,
     pub pulse_ms: u32,
     pub release_ms: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub curve_points: Option<[TriggerCurvePoint; 3]>,
 }
 
 impl Default for TriggerMotorConfig {
@@ -2130,19 +2137,33 @@ impl Default for TriggerMotorConfig {
             mode: TriggerRumbleMode::Hold,
             pulse_ms: 120,
             release_ms: 0,
+            curve_points: None,
         }
     }
 }
 
 impl TriggerMotorConfig {
-    pub(crate) fn travel_range(self) -> (u32, u32) {
+    pub(crate) fn points(self) -> [TriggerCurvePoint; 3] {
+        if let Some(points) = self.curve_points {
+            return points.map(TriggerCurvePoint::bounded);
+        }
+
         let end = self.travel_end.min(100);
-        (self.travel_start.min(end), end)
+        let start = self.travel_start.min(end);
+        let max = self.max_strength.min(100);
+        let min = self.min_strength.min(max);
+        [
+            TriggerCurvePoint { travel_pct: f64::from(start), strength_pct: f64::from(min) },
+            TriggerCurvePoint {
+                travel_pct: f64::from(start + end) / 2.0,
+                strength_pct: f64::from(min + max) / 2.0,
+            },
+            TriggerCurvePoint { travel_pct: f64::from(end), strength_pct: f64::from(max) },
+        ]
     }
 
-    pub(crate) fn strength_range(self) -> (u32, u32) {
-        let max = if self.enabled { self.max_strength.min(100) } else { 0 };
-        (self.min_strength.min(max), max)
+    pub(crate) fn has_feedback(self) -> bool {
+        self.enabled && self.points().iter().any(|point| point.strength_pct > 0.0)
     }
 }
 

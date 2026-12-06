@@ -76,7 +76,7 @@ impl Page {
             Page::Vibration => "震动参数实时生效, 进图自动驱动",
             Page::JobPresets => "按职业加载震动预设, 滑块修改自动保存到 JobVibration.toml",
             Page::AudioHaptics => "听游戏声音自动震手柄 (免注入, 任何游戏); 独立开关, 不影响连发与 DLL 震动",
-            Page::TriggerRumble => "左右扳机的力度随扣动深度变化，沿用音频震动的白名单。",
+            Page::TriggerRumble => "左右扳机分别设定扣动幅度与震动强度的曲线，沿用音频震动的白名单。",
         }
     }
 }

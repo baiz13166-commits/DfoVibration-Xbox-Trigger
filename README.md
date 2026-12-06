@@ -1,13 +1,13 @@
-# DfoVibration R2.19 Xbox 线性扳机震动版
+# DfoVibration R2.19 Xbox 三点扳机曲线版
 
 基于 [118coder/DfoVibration R2.19](https://github.com/118coder/DfoVibration/tree/R2.19)。在「音频震动」下打开「扳机震动」，分别设置 LT 和 RT。
 
-- 每侧独立设置行程区间和力度区间。例如行程 10–100% 对应力度 5–15%，两者线性变化。
+- 每侧有一张正方形曲线图，横轴是扣动幅度，纵轴是震动强度。三个点都可拖动或直接输入坐标。
 - 两侧都支持按住持续震、按下震一下，以及反馈结束后的延续时间。
 - Xbox 蓝牙手柄支持后台游戏反馈，沿用音频震动白名单。
 - 在「设置 → 全局配置 → 关闭窗口时」选择最小化到托盘或退出程序。
 
-从 [Releases](https://github.com/baiz13166-commits/DfoVibration-Xbox-Trigger/releases/latest) 下载 Windows x64 EXE。先退出旧版，再在原程序目录运行新版即可沿用配置。
+曲线版能读取旧版 Config.toml，把旧的扳机行程和力度范围显示为等效直线。已有公开版本见 [Releases](https://github.com/baiz13166-commits/DfoVibration-Xbox-Trigger/releases)。
 
 本项目沿用 [MIT 许可证](LICENSE)。以下为原项目说明。
 

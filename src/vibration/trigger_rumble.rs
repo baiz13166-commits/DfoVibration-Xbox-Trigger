@@ -6,7 +6,7 @@ use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUnini
 
 use super::bluetooth_xbox::BluetoothXbox;
 use super::core::{invalidate_xinput_write_cache, send_vibration, send_vibration_force_zero};
-use crate::config::{TriggerMotorConfig, TriggerRumbleMode};
+use crate::config::{TriggerCurve, TriggerMotorConfig, TriggerRumbleMode};
 use crate::state::AppState;
 
 const MICROSOFT_VENDOR_ID: u16 = 0x045e;
@@ -24,8 +24,7 @@ struct TriggerMotor {
 
 impl TriggerMotor {
     fn level(&mut self, now: Instant, position: f64, config: TriggerMotorConfig) -> u16 {
-        let (min_strength, max_strength) = config.strength_range();
-        if max_strength == 0 || !position.is_finite() {
+        if !config.has_feedback() || !position.is_finite() {
             *self = Self::default();
             return 0;
         }
@@ -33,9 +32,10 @@ impl TriggerMotor {
             *self = Self { mode: config.mode, ..Self::default() };
         }
 
-        let (start, end) = config.travel_range();
-        let start = f64::from(start) / 100.0;
-        let end = f64::from(end) / 100.0;
+        let curve = TriggerCurve::new(config.points());
+        let first = curve.points[0].travel_pct;
+        let start = first / 100.0;
+        let end = curve.points[2].travel_pct / 100.0;
         let resting = position <= REST_THRESHOLD;
         if resting {
             self.stroke_complete = false;
@@ -56,8 +56,7 @@ impl TriggerMotor {
         }
 
         self.tail = None;
-        let travel = if position >= end { 1.0 } else { (position - start) / (end - start) };
-        let strength = f64::from(min_strength) + f64::from(max_strength - min_strength) * travel;
+        let strength = curve.strength_at((position * 100.0).max(first));
         let level = (f64::from(u16::MAX) * strength / 100.0).round() as u16;
         if config.mode == TriggerRumbleMode::Pulse && position >= end {
             self.stroke_complete = true;
@@ -107,7 +106,7 @@ impl TriggerOutput {
     pub(super) fn write(&mut self, state: &AppState, left: u16, right: u16) {
         let config = *crate::util::read_guard(&state.trigger_rumble_config);
         let configs = [config.left, config.right];
-        let enabled = configs.iter().any(|side| side.strength_range().1 > 0);
+        let enabled = configs.into_iter().any(TriggerMotorConfig::has_feedback);
         let allowed = enabled && state.trigger_rumble_allowed();
         state.trigger_rumble_waiting_game.store(enabled && !allowed, Relaxed);
 
@@ -319,6 +318,34 @@ mod tests {
         assert_eq!(right.level(t(20), 0.55, other), level(20));
         assert_eq!(right.level(t(30), 0.0, other), 0);
         assert_eq!(left.level(t(70), f64::NAN, config), 0);
+    }
+
+    #[test]
+    fn curve_drives_waiting_threshold_and_end_strength_independently_of_legacy_sliders() {
+        use crate::config::TriggerCurvePoint;
+
+        let config = TriggerMotorConfig {
+            enabled: true,
+            max_strength: 0,
+            curve_points: Some([
+                TriggerCurvePoint { travel_pct: 20.0, strength_pct: 27.0 },
+                TriggerCurvePoint { travel_pct: 80.0, strength_pct: 40.0 },
+                TriggerCurvePoint { travel_pct: 50.0, strength_pct: 72.0 },
+            ]),
+            ..Default::default()
+        };
+        let now = Instant::now();
+        let mut motor = TriggerMotor::default();
+        assert_eq!(motor.level(now, 0.19, config), 0);
+        assert_eq!(motor.level(now, 0.20, config), level(27));
+        assert_eq!(motor.level(now, 0.50, config), level(72));
+        assert_eq!(motor.level(now, 0.95, config), level(40));
+        assert_eq!(motor.level(now, 0.50, config), level(72));
+
+        let pulse = TriggerMotorConfig { mode: TriggerRumbleMode::Pulse, pulse_ms: 25, ..config };
+        assert_eq!(motor.level(now, 0.95, pulse), level(40));
+        assert_eq!(motor.level(now + Duration::from_millis(25), 0.95, pulse), 0);
+        assert_eq!(motor.level(now + Duration::from_millis(30), 0.50, pulse), 0);
     }
 
     #[test]
