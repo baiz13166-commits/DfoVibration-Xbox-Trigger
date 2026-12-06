@@ -16,6 +16,20 @@ use crate::ui_api::Commit;
 use crate::vibration::params::{config_from_params, params_from_config};
 
 impl BackendService {
+    pub(crate) fn update_trigger_rumble(&self, config: crate::config::TriggerRumbleConfig) {
+        self.cfg.update_config_debounced(|c| {
+            c.trigger_rumble = config;
+            self.app.apply_trigger_rumble(&config);
+        });
+    }
+
+    pub(crate) fn trigger_rumble_waiting_game(&self) -> bool {
+        self.app.trigger_rumble_waiting_game.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    pub(crate) fn trigger_rumble_connected(&self) -> bool {
+        self.app.trigger_rumble_connected.load(std::sync::atomic::Ordering::Relaxed)
+    }
     // ── 60 槽参数 (滑杆热路径：改 config → 镜像 → 去抖落盘) ─────────────
 
     /// 设置单个震动参数槽 (params.rs 常量定槽位；0-18 具名字段，19-59 advanced)。

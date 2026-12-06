@@ -1767,6 +1767,8 @@ pub struct AppConfig {    /// Display tray icon
     /// ★v24.50 音频震动模式 (独立可选, 默认关; 见 [`AudioHapticsConfig`])
     #[serde(default)]
     pub audio_haptics: AudioHapticsConfig,
+    #[serde(default)]
+    pub trigger_rumble: TriggerRumbleConfig,
     /// ★v24.55 检查更新 (默认开自动检查; 见 [`UpdateConfig`])
     #[serde(default)]
     pub update: UpdateConfig,
@@ -2074,6 +2076,50 @@ where
     sorted.serialize(s)
 }
 
+/// Xbox LT and RT each have their own switch and motor strength.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct TriggerRumbleConfig {
+    pub left: TriggerMotorConfig,
+    pub right: TriggerMotorConfig,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TriggerRumbleMode {
+    #[default]
+    Hold,
+    Pulse,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct TriggerMotorConfig {
+    pub enabled: bool,
+    pub strength: u32,
+    pub mode: TriggerRumbleMode,
+    pub pulse_ms: u32,
+    pub release_ms: u32,
+}
+
+impl Default for TriggerMotorConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            strength: 40,
+            mode: TriggerRumbleMode::Hold,
+            pulse_ms: 120,
+            release_ms: 0,
+        }
+    }
+}
+
+impl TriggerMotorConfig {
+    pub(crate) fn effective_strength(self) -> u32 {
+        if self.enabled { self.strength.min(100) } else { 0 }
+    }
+}
+
 impl Default for AppConfig {
     /// Creates a default configuration with sensible defaults.
     fn default() -> Self {
@@ -2095,6 +2141,7 @@ impl Default for AppConfig {
             combo_key_gap_ms: 40,
             chord_exclusive_keys: Vec::new(),
             audio_haptics: AudioHapticsConfig::default(),
+            trigger_rumble: TriggerRumbleConfig::default(),
             update: UpdateConfig::default(),
             vib_edition_asked: false,
             switch_key: String::new(),

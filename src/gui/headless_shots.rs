@@ -47,6 +47,7 @@ impl Default for ShotPlan {
                 Page::Vibration,
                 Page::JobPresets,
                 Page::AudioHaptics,
+                Page::TriggerRumble,
             ],
             dialogs: true,
             scroll_steps: 3,
@@ -315,6 +316,7 @@ fn page_slug(page: Page) -> &'static str {
         Page::Vibration => "vibration",
         Page::JobPresets => "jobs",
         Page::AudioHaptics => "audio_haptics",
+        Page::TriggerRumble => "trigger_rumble",
     }
 }
 

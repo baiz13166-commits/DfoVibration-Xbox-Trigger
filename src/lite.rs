@@ -98,7 +98,7 @@ pub fn run() -> anyhow::Result<()> {
 
     /* 两个线程缺一不可（见文件头）。少了 vibration::run 就是"界面在动、手柄不震"。
      * 顺序与完整版 main.rs 保持一致：先起写出线程，再起采集线程。 */
-    crate::vibration::run(state.clone());
+    let _ = crate::vibration::run(state.clone());
     crate::audio_haptics::spawn(state.clone());
 
     /* ★R2.19b 简版专用托盘 (与完整版分流):

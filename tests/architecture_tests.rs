@@ -206,7 +206,7 @@ const EXPECTED_VIBRATION_KEYS: &[&str] = &[
 ];
 
 const EXPECTED_APP_KEYS: &[&str] = &[
-    "always_on_top", "audio_haptics", "chord_exclusive_keys", "classic_mode", "combo_key_gap_ms",
+    "always_on_top", "audio_haptics", "trigger_rumble", "chord_exclusive_keys", "classic_mode", "combo_key_gap_ms",
     "current_preset", "dark_mode", "device_api_preferences", "dfo_player",
     "event_duration", "guide_seen", "hid_baselines", "hid_slot_usages",
     "input_timeout", "interval", "language", "mappings", "minimal_mode",
@@ -375,4 +375,31 @@ fn first_run_has_no_turbo_mapping_or_preset() {
 
     let sample = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Config.toml")).unwrap();
     assert!(!sample.contains("[[mappings]]") && !sample.contains("[[presets]]"));
+}
+
+#[test]
+fn trigger_rumble_config_round_trips_independent_settings() {
+    use sorahk::config::{AppConfig, TriggerMotorConfig, TriggerRumbleMode};
+
+    let mut config = AppConfig::default();
+    config.trigger_rumble.left = TriggerMotorConfig {
+        enabled: true, strength: 20, mode: TriggerRumbleMode::Pulse, pulse_ms: 180,
+        ..TriggerMotorConfig::default()
+    };
+    config.trigger_rumble.right = TriggerMotorConfig {
+        strength: 70, release_ms: 60, ..TriggerMotorConfig::default()
+    };
+    let saved = toml::to_string(&config).unwrap();
+    let restored: AppConfig = toml::from_str(&saved).unwrap();
+    assert!(restored.trigger_rumble.left.enabled);
+    assert_eq!(restored.trigger_rumble.left.strength, 20);
+    assert!(!restored.trigger_rumble.right.enabled);
+    assert_eq!(restored.trigger_rumble.right.strength, 70);
+    assert_eq!(restored.trigger_rumble.left.mode, TriggerRumbleMode::Pulse);
+    assert_eq!(restored.trigger_rumble.left.pulse_ms, 180);
+    assert_eq!(restored.trigger_rumble.right.release_ms, 60);
+
+    let old_style: TriggerMotorConfig = toml::from_str("enabled = true\nstrength = 10").unwrap();
+    assert_eq!(old_style.mode, TriggerRumbleMode::Hold);
+    assert_eq!(old_style.release_ms, 0);
 }

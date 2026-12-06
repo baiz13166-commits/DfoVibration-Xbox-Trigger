@@ -252,6 +252,25 @@ impl AppState {
         probe
     }
 
+    /// 扳机震动跟随音频白名单。关闭音频过滤时，仍尊重主白名单的开关。
+    pub(crate) fn trigger_rumble_allowed(&self) -> bool {
+        let audio = &self.audio_hap;
+        let use_audio_filter = audio.whitelist_enabled.load(Ordering::Relaxed);
+        let entries = if use_audio_filter && !audio.whitelist_source_macro.load(Ordering::Relaxed) {
+            audio.whitelist_processes.lock().map(|v| v.clone()).unwrap_or_default()
+        } else if use_audio_filter || self.whitelist_enabled.load(Ordering::Relaxed) {
+            self.process_whitelist_snapshot()
+        } else {
+            return true;
+        };
+
+        entries.is_empty() || self.foreground_probe_cached().is_some_and(|info| {
+            entries.iter().any(|entry| {
+                haptics_whitelist_entry_matches(entry, info.name.as_deref(), info.path.as_deref())
+            })
+        })
+    }
+
     /// Check if current foreground process is in whitelist (empty whitelist = all allowed)
     #[inline]
     pub(crate) fn is_process_whitelisted(&self) -> bool {
@@ -282,4 +301,25 @@ impl AppState {
             .iter()
             .any(|p| Self::whitelist_entry_matches_in(simple, p, Some(&path)))
     }
+}
+
+/// 音频白名单条目匹配 (忽略大小写)。
+/// - 条目带路径分隔符 → 优先完整路径精确比对; 拿不到路径时退回文件名比对
+///   (管理员/受保护进程常常只能拿到 exe 名, 这一条是"白名单莫名失效"的兜底);
+/// - 纯进程名条目 → 只比文件名。
+pub(crate) fn haptics_whitelist_entry_matches(entry: &str, name: Option<&str>, path: Option<&str>) -> bool {
+    let e = entry.trim();
+    if e.is_empty() {
+        return false;
+    }
+    let entry_is_path = e.contains('\\') || e.contains('/');
+    if entry_is_path {
+        if let Some(p) = path {
+            if p.eq_ignore_ascii_case(e) {
+                return true;
+            }
+        }
+    }
+    let entry_name = e.rsplit(['\\', '/']).next().unwrap_or(e);
+    name.is_some_and(|n| n.eq_ignore_ascii_case(entry_name))
 }

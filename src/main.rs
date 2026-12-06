@@ -184,7 +184,7 @@ fn main() -> Result<()> {
     };
 
     // Start vibration engine (reads DFO battle events via shared memory)
-    vibration::run(app_state.clone());
+    let vibration_thread = vibration::run(app_state.clone());
 
     // ★v24.50 音频震动引擎 (独立可选, 默认关; 关闭态空转零副作用)
     audio_haptics::spawn(app_state.clone());
@@ -221,6 +221,9 @@ fn main() -> Result<()> {
         std::sync::Arc::new(backend::BackendService::new(app_state.clone(), config, "Config.toml"));
 
     let gui_result = SorahkGui::run(backend);
-
+    app_state.exit();
+    if let Some(thread) = vibration_thread {
+        let _ = thread.join();
+    }
     gui_result
 }

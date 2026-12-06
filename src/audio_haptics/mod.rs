@@ -265,26 +265,8 @@ impl Loopback {
     }
 }
 
-/// 音频白名单条目匹配 (忽略大小写)。
-/// - 条目带路径分隔符 → 优先完整路径精确比对; 拿不到路径时退回文件名比对
-///   (管理员/受保护进程常常只能拿到 exe 名, 这一条是"白名单莫名失效"的兜底);
-/// - 纯进程名条目 → 只比文件名。
-fn whitelist_entry_matches(entry: &str, name: Option<&str>, path: Option<&str>) -> bool {
-    let e = entry.trim();
-    if e.is_empty() {
-        return false;
-    }
-    let entry_is_path = e.contains('\\') || e.contains('/');
-    if entry_is_path {
-        if let Some(p) = path {
-            if p.eq_ignore_ascii_case(e) {
-                return true;
-            }
-        }
-    }
-    let entry_name = e.rsplit(['\\', '/']).next().unwrap_or(e);
-    name.is_some_and(|n| n.eq_ignore_ascii_case(entry_name))
-}
+
+use crate::state::whitelist::haptics_whitelist_entry_matches as whitelist_entry_matches;
 
 /// 引擎主循环 (10ms tick; 关闭/无游戏时空转 200ms)。
 fn engine_loop(state: Arc<AppState>) {

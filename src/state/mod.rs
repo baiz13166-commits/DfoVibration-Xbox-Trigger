@@ -182,7 +182,7 @@ static GLOBAL_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
 pub mod key_names;
 mod mappings;
 mod events;
-mod whitelist;
+pub(crate) mod whitelist;
 mod inject;
 mod turbo;
 mod vib_mirror;
@@ -343,6 +343,9 @@ pub struct AppState {
     pub vibration_enabled: AtomicBool,
     /// ★v24.50 音频震动模式运行态 (独立可选引擎; 关闭态输出恒 0, 对 DLL 震动/连发主模式零影响)
     pub audio_hap: audio_state::AudioHapState,
+    pub(crate) trigger_rumble_config: RwLock<crate::config::TriggerRumbleConfig>,
+    pub(crate) trigger_rumble_connected: AtomicBool,
+    pub(crate) trigger_rumble_waiting_game: AtomicBool,
     /// Whether damage-font hit events are enabled (default off)
     pub vibration_font_hits: AtomicBool,
     /// Whether vibration shared memory (DfoVibration.dll) is connected
@@ -737,6 +740,9 @@ impl AppState {
                 a.apply_config(&config.audio_haptics);
                 a
             },
+            trigger_rumble_config: RwLock::new(config.trigger_rumble),
+            trigger_rumble_connected: AtomicBool::new(false),
+            trigger_rumble_waiting_game: AtomicBool::new(false),
             vibration_font_hits: AtomicBool::new(true),
             vibration_connected: AtomicBool::new(false),
             vibration_events_received: std::sync::atomic::AtomicU64::new(0),
@@ -970,6 +976,7 @@ impl AppState {
             .store(config.vib_legacy_client, Ordering::Relaxed);
         // ★v24.50 音频震动参数镜像 (含总开关; 关闭时引擎下个 tick 闲置并归零)
         self.audio_hap.apply_config(&config.audio_haptics);
+        self.apply_trigger_rumble(&config.trigger_rumble);
         // ★S1 输出引擎模式 (v20): 配置导入/重载后同步
         self.vibration_legacy_output_mode
             .store(config.vibration.legacy_output_mode, Ordering::Relaxed);
@@ -1486,6 +1493,10 @@ impl AppState {
     /// Signals the application to exit.
     pub fn exit(&self) {
         self.should_exit.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn apply_trigger_rumble(&self, config: &crate::config::TriggerRumbleConfig) {
+        *util::write_guard(&self.trigger_rumble_config) = *config;
     }
 
     /// Checks if the application should exit (hot path - inlined)

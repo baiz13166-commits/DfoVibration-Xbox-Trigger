@@ -31,6 +31,8 @@
 
 ## 三、震动域（vibration）
 
+**扳机震动**由 Windows.Gaming.Input 读取 LT/RT，并将对应的扳机马达与原有握把马达一起写出。设置保存在 Config.toml，独立于音频和战斗事件。
+
 | 术语 | 含义 |
 |------|------|
 | **60 槽参数** | 引擎参数向量：0-18 基础具名（attack/damage/.../rhythm），19-59 高级（= config.advanced[槽-19] 位置对应）。**下标常量 P_* 与 config↔槽位映射的唯一写法在 `src/vibration/params.rs`** |

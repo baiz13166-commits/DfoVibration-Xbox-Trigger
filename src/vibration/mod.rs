@@ -31,6 +31,8 @@ use windows::Win32::System::Memory::{
 use crate::state::AppState;
 
 pub(crate) mod core;
+mod bluetooth_xbox;
+mod trigger_rumble;
 mod s1;
 mod s4;
 pub(crate) mod params;
@@ -242,7 +244,7 @@ impl RouteEngine {
 }
 
 /* ---------------- 运行线程 ---------------- */
-pub fn run(state: Arc<AppState>) {
+pub fn run(state: Arc<AppState>) -> Option<std::thread::JoinHandle<()>> {
     std::thread::Builder::new()
         .name("vibration_thread".to_string())
         .spawn(move || {
@@ -270,6 +272,7 @@ pub fn run(state: Arc<AppState>) {
             let mut last_gate_state: Option<(bool, bool, bool)> = None;
             /* 路线诊断: 切换时记一行, 便于日志判读是哪条引擎在跑 */
             let mut last_route: Option<bool> = Some(legacy);
+            let mut trigger_output = trigger_rumble::TriggerOutput::default();
 
             loop {
                 if state.should_exit.load(Ordering::Relaxed) {
@@ -280,6 +283,7 @@ pub fn run(state: Arc<AppState>) {
                     state.audio_hap.set_idle(crate::state::AUDIO_STATUS_OFF);
                     state.vibration_out_l.store(0, Ordering::Relaxed);
                     state.vibration_out_r.store(0, Ordering::Relaxed);
+                    trigger_output.stop();
                     send_vibration_force_zero();
                     break;
                 }
@@ -508,8 +512,6 @@ pub fn run(state: Arc<AppState>) {
                         // 整引擎重置: 旧实现只清 left/right, hold/rhythm/评分脉冲等
                         // deadline 字段残留 (配合 u32 回绕会把震动卡死到下一轮 tick)
                         engine = RouteEngine::new(legacy);
-                        /* ★v24.51: DLL 断开时不要把音频震动一起踩零 —— 两条通道独立共存 */
-                        send_vibration(audio_l, audio_r);
                     }
                 } else {
                     state.vibration_connected.store(false, Ordering::Relaxed);
@@ -537,7 +539,6 @@ pub fn run(state: Arc<AppState>) {
                         let vr = (65535.0 * pct * motor_r).min(65535.0) as u16;
                         /* ★v24.51: 评分测试通道同样与音频 max 合流, 不独占马达 */
                         let (vl, vr) = (vl.max(audio_l), vr.max(audio_r));
-                        send_vibration(vl, vr);
                         state.vibration_out_l.store(vl as u32, Ordering::Relaxed);
                         state.vibration_out_r.store(vr as u32, Ordering::Relaxed);
                     } else {
@@ -590,7 +591,6 @@ pub fn run(state: Arc<AppState>) {
                             };
                             /* ★v24.50 音频合流: max 取大 (评分脉冲 vs 音频震感) */
                             let (vl, vr) = (vl.max(audio_l), vr.max(audio_r));
-                            send_vibration(vl, vr);
                             state.vibration_out_l.store(vl as u32, Ordering::Relaxed);
                             state.vibration_out_r.store(vr as u32, Ordering::Relaxed);
                             /* 评分事件实时输出 (rank_out, 供 L/R 进度条) */
@@ -661,7 +661,6 @@ pub fn run(state: Arc<AppState>) {
                             };
                             /* ★v24.50 音频合流: max 取大 (移动步伐 vs 音频震感) */
                             let (vl, vr) = (vl.max(audio_l), vr.max(audio_r));
-                            send_vibration(vl, vr);
                             state.vibration_out_l.store(vl as u32, Ordering::Relaxed);
                             state.vibration_out_r.store(vr as u32, Ordering::Relaxed);
                         } else {
@@ -678,19 +677,20 @@ pub fn run(state: Arc<AppState>) {
                             /* ★v24.50 音频合流: max 取大 (战斗 FONT 输出 vs 音频震感);
                              * 游戏开关关闭走独立音频出口，音频开关关闭时 audio_l/r 归零。 */
                             let (vl, vr) = (vl.max(audio_l), vr.max(audio_r));
-                            send_vibration(vl, vr);
                             state.vibration_out_l.store(vl as u32, Ordering::Relaxed);
                             state.vibration_out_r.store(vr as u32, Ordering::Relaxed);
                         }
                     }
                 } else {
                     /* ★v24.50.1: 总开关关 = DLL 引擎通道归零; 音频模式独立续跑 */
-                    send_vibration(audio_l, audio_r);
                     engine.clear_output();
                     state.vibration_out_l.store(audio_l as u32, Ordering::Relaxed);
                     state.vibration_out_r.store(audio_r as u32, Ordering::Relaxed);
                 }
 
+                let left = state.vibration_out_l.load(Ordering::Relaxed) as u16;
+                let right = state.vibration_out_r.load(Ordering::Relaxed) as u16;
+                trigger_output.write(&state, left, right);
                 std::thread::sleep(std::time::Duration::from_millis(15));
             }
 
@@ -701,7 +701,7 @@ pub fn run(state: Arc<AppState>) {
                 let _ = unsafe { CloseHandle(h) };
             }
         })
-        .ok();
+        .ok()
 }
 
 /* ---------------- 路线相关的参数同步与出口小助手 ----------------
