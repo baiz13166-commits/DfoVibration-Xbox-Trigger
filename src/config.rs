@@ -1683,10 +1683,22 @@ impl Default for UpdateConfig {
     }
 }
 
+/// Action to take when the main window is closed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CloseAction {
+    #[default]
+    MinimizeToTray,
+    Exit,
+}
+
 /// Main application configuration structure.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
-pub struct AppConfig {    /// Display tray icon
+pub struct AppConfig {
+    /// Display tray icon
     pub show_tray_icon: bool,
+    #[serde(default)]
+    pub close_action: CloseAction,
     /// Show notification messages
     pub show_notifications: bool,
     /// Keep window always on top
@@ -2096,7 +2108,12 @@ pub enum TriggerRumbleMode {
 #[serde(default)]
 pub struct TriggerMotorConfig {
     pub enabled: bool,
-    pub strength: u32,
+    pub min_strength: u32,
+    // Keep the previous config key so a saved strength becomes the new upper bound.
+    #[serde(rename = "strength")]
+    pub max_strength: u32,
+    pub travel_start: u32,
+    pub travel_end: u32,
     pub mode: TriggerRumbleMode,
     pub pulse_ms: u32,
     pub release_ms: u32,
@@ -2106,7 +2123,10 @@ impl Default for TriggerMotorConfig {
     fn default() -> Self {
         Self {
             enabled: false,
-            strength: 40,
+            min_strength: 0,
+            max_strength: 40,
+            travel_start: 0,
+            travel_end: 100,
             mode: TriggerRumbleMode::Hold,
             pulse_ms: 120,
             release_ms: 0,
@@ -2115,8 +2135,14 @@ impl Default for TriggerMotorConfig {
 }
 
 impl TriggerMotorConfig {
-    pub(crate) fn effective_strength(self) -> u32 {
-        if self.enabled { self.strength.min(100) } else { 0 }
+    pub(crate) fn travel_range(self) -> (u32, u32) {
+        let end = self.travel_end.min(100);
+        (self.travel_start.min(end), end)
+    }
+
+    pub(crate) fn strength_range(self) -> (u32, u32) {
+        let max = if self.enabled { self.max_strength.min(100) } else { 0 };
+        (self.min_strength.min(max), max)
     }
 }
 
@@ -2125,6 +2151,7 @@ impl Default for AppConfig {
     fn default() -> Self {
         Self {
             show_tray_icon: true,
+            close_action: CloseAction::default(),
             show_notifications: true,
             always_on_top: false, // Default: not always on top for backward compatibility
             dark_mode: false,     // Default: light theme for backward compatibility
@@ -2866,6 +2893,7 @@ mod tests {
         let config = AppConfig::default();
 
         assert!(config.show_tray_icon);
+        assert_eq!(config.close_action, CloseAction::MinimizeToTray);
         assert!(config.show_notifications);
         assert!(!config.always_on_top);
         assert!(!config.dark_mode);
@@ -2888,6 +2916,7 @@ mod tests {
 
         let mut config = AppConfig::default();
         config.show_tray_icon = false;
+        config.close_action = CloseAction::Exit;
         config.show_notifications = false;
         config.always_on_top = true;
         config.dark_mode = true;
@@ -2902,6 +2931,7 @@ mod tests {
         let loaded_config = AppConfig::load_from_file(&path).expect("Failed to load config");
 
         assert_eq!(loaded_config.show_tray_icon, config.show_tray_icon);
+        assert_eq!(loaded_config.close_action, CloseAction::Exit);
         assert_eq!(loaded_config.show_notifications, config.show_notifications);
         assert_eq!(loaded_config.always_on_top, config.always_on_top);
         assert_eq!(loaded_config.dark_mode, config.dark_mode);
@@ -2934,6 +2964,7 @@ mod tests {
         fs::write(&path, content).expect("Failed to write test config");
 
         let config = AppConfig::load_from_file(&path).expect("Failed to load config");
+        assert_eq!(config.close_action, CloseAction::MinimizeToTray);
         assert!(
             config.input_timeout >= 2,
             "Input timeout should be clamped to minimum 2"

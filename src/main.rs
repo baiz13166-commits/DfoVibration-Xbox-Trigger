@@ -207,6 +207,7 @@ fn main() -> Result<()> {
                     let msg = translations.tray_notification_launched().to_string();
                     let _ = tray.show_info(&msg);
                     let _ = tray.run_message_loop();
+                    tray_state.set_tray_available(false);
                 }
                 Err(e) => {
                     util::crash_log("TRAY_INIT", &e.to_string());

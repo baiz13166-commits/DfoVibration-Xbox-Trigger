@@ -207,6 +207,7 @@ pub struct AppState {
     language: AtomicU8,
     /// Tray icon visibility flag
     show_tray_icon: AtomicBool,
+    tray_available: AtomicBool,
     /// Notification display flag
     show_notifications: AtomicBool,
     /// Switch key cache for fast combo key detection
@@ -674,6 +675,7 @@ impl AppState {
         Ok(Self {
             language: AtomicU8::new(config.language.to_u8()),
             show_tray_icon: AtomicBool::new(config.show_tray_icon),
+            tray_available: AtomicBool::new(false),
             show_notifications: AtomicBool::new(config.show_notifications),
             switch_key_cache,
             preset_switch_bindings: RwLock::new(Vec::new()),
@@ -1535,6 +1537,14 @@ impl AppState {
     /// Returns whether the tray icon should be shown.
     pub fn show_tray_icon(&self) -> bool {
         self.show_tray_icon.load(Ordering::Relaxed)
+    }
+
+    pub fn tray_available(&self) -> bool {
+        self.tray_available.load(Ordering::Relaxed)
+    }
+
+    pub fn set_tray_available(&self, available: bool) {
+        self.tray_available.store(available, Ordering::Relaxed);
     }
 
     /// Returns whether notifications should be displayed.

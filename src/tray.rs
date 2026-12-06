@@ -179,6 +179,7 @@ impl TrayIcon {
 
         unsafe {
             let result = Shell_NotifyIconW(NIM_ADD, &instance.nid);
+            state.set_tray_available(result.as_bool());
             if !result.as_bool() {
                 eprintln!("Warning: Failed to add tray icon (Shell_NotifyIconW NIM_ADD)");
             }

@@ -146,6 +146,10 @@ impl SorahkGui {
             return;
         }
 
+        if self.handle_window_close(ctx) {
+            return;
+        }
+
         // 主题样式只在变化时应用 (与主窗口同口径)
         if self.applied_style_dark != Some(self.dark_mode) {
             let style = if self.dark_mode {
@@ -155,17 +159,6 @@ impl SorahkGui {
             };
             ctx.set_style(style.clone());
             self.applied_style_dark = Some(self.dark_mode);
-        }
-
-        /* ── 关闭请求: 有托盘时先弹确认 (最小化到托盘 / 退出 / 取消) ──
-         * 系统标题栏的 ✕ 已不存在 (自绘), 但托盘"退出"和 Alt+F4 仍会走 close_requested。
-         * `should_exit` 已经是真退出 → 放行; 否则拦下来问一句。 */
-        let tray_enabled = self.backend.with_config(|c| c.show_tray_icon);
-        if ctx.input(|i| i.viewport().close_requested()) && !self.backend.should_exit() {
-            if tray_enabled {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                self.show_close_dialog = true;
-            }
         }
 
         /* ── 隐藏到托盘: 只轮询"显示窗口 / 关于", 整帧不渲染 (省 CPU) ── */
@@ -252,10 +245,6 @@ impl SorahkGui {
                 &self.translations,
             );
         }
-        // 关闭确认 (完整版同一个弹窗: 最小化到托盘 / 退出 / 取消)
-        if self.show_close_dialog {
-            self.render_close_dialog(ctx);
-        }
         // 设备管理 (完整版同一个弹窗)
         if st.show_device_manager {
             let should_close = self.render_device_manager_dialog(ctx, &mut st.device_manager);
@@ -317,8 +306,7 @@ impl SorahkGui {
 
                     /* 右侧: 自绘窗口按钮 (最小化/最大化/关闭) + 版本号。
                      * 复用完整版 `render_window_controls`, 三按钮的尺寸/悬停色/
-                     * 图标与完整版完全一致; 关闭走 ViewportCommand::Close →
-                     * on_exit 里 backend.quit() 落盘退出。 */
+                     * 图标以及关闭行为与完整版一致。 */
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         self.render_window_controls(ui, ctx);
                         ui.add_space(SP_M);

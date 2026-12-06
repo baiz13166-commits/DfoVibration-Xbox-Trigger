@@ -129,10 +129,9 @@ struct TranslationCache {
     save_changes_button: String,
     cancel_settings_button: String,
     changes_take_effect_hint: String,
-    close_window_title: String,
-    close_subtitle: String,
-    minimize_to_tray_button: String,
-    exit_program_button: String,
+    close_action: String,
+    minimize_to_tray: String,
+    exit_program: String,
     cancel_close_button: String,
     error_title: String,
     error_close_button: String,
@@ -366,17 +365,14 @@ impl CachedTranslations {
     }
 
     // Close Dialog
-    pub fn close_window_title(&self) -> &str {
-        &self.inner.close_window_title
+    pub fn close_action(&self) -> &str {
+        &self.inner.close_action
     }
-    pub fn close_subtitle(&self) -> &str {
-        &self.inner.close_subtitle
+    pub fn minimize_to_tray(&self) -> &str {
+        &self.inner.minimize_to_tray
     }
-    pub fn minimize_to_tray_button(&self) -> &str {
-        &self.inner.minimize_to_tray_button
-    }
-    pub fn exit_program_button(&self) -> &str {
-        &self.inner.exit_program_button
+    pub fn exit_program(&self) -> &str {
+        &self.inner.exit_program
     }
     pub fn cancel_close_button(&self) -> &str {
         &self.inner.cancel_close_button
@@ -943,12 +939,9 @@ impl TranslationCache {
             changes_take_effect_hint: get_raw_translation(lang, RawKey::ChangesTakeEffect)
                 .to_string(),
 
-            // Close Dialog
-            close_window_title: get_raw_translation(lang, RawKey::CloseWindowTitle).to_string(),
-            close_subtitle: get_raw_translation(lang, RawKey::CloseSubtitle).to_string(),
-            minimize_to_tray_button: get_raw_translation(lang, RawKey::MinimizeToTrayBtn)
-                .to_string(),
-            exit_program_button: get_raw_translation(lang, RawKey::ExitProgramBtn).to_string(),
+            close_action: get_raw_translation(lang, RawKey::CloseAction).to_string(),
+            minimize_to_tray: get_raw_translation(lang, RawKey::MinimizeToTray).to_string(),
+            exit_program: get_raw_translation(lang, RawKey::ExitProgram).to_string(),
             cancel_close_button: get_raw_translation(lang, RawKey::CancelCloseBtn).to_string(),
 
             // Error Dialog
@@ -1210,7 +1203,6 @@ enum RawKey {
     ProcessWhitelistHint,
     ProcessExample,
     ChangesTakeEffect,
-    CloseSubtitle,
     Close,
     AboutDescriptionLine1,
     AboutDescriptionLine2,
@@ -1252,9 +1244,9 @@ enum RawKey {
     BrowseBtn,
     SaveChangesBtn,
     CancelSettingsBtn,
-    CloseWindowTitle,
-    MinimizeToTrayBtn,
-    ExitProgramBtn,
+    CloseAction,
+    MinimizeToTray,
+    ExitProgram,
     CancelCloseBtn,
     ErrorTitle,
     DuplicateTriggerError,
@@ -1458,12 +1450,6 @@ fn get_raw_translation(lang: Language, key: RawKey) -> &'static str {
         (Language::SimplifiedChinese, RawKey::PressAnyKey) => "请按任意键...",
         (Language::TraditionalChinese, RawKey::PressAnyKey) => "請按任意鍵...",
         (Language::Japanese, RawKey::PressAnyKey) => "任意のキーを押してください...",
-
-        // Close Subtitle
-        (Language::English, RawKey::CloseSubtitle) => "What would you like to do?",
-        (Language::SimplifiedChinese, RawKey::CloseSubtitle) => "想做什么呢？",
-        (Language::TraditionalChinese, RawKey::CloseSubtitle) => "想做什麼呢？",
-        (Language::Japanese, RawKey::CloseSubtitle) => "いかがなさいますか？",
 
         // Close
         (Language::English, RawKey::Close) => "✨ Close",
@@ -1794,20 +1780,20 @@ fn get_raw_translation(lang: Language, key: RawKey) -> &'static str {
         (Language::TraditionalChinese, RawKey::SaveChangesBtn) => "💾  儲存配置",
         (Language::Japanese, RawKey::SaveChangesBtn) => "💾  設定を保存",
 
-        (Language::English, RawKey::CloseWindowTitle) => "💫 Close Window",
-        (Language::SimplifiedChinese, RawKey::CloseWindowTitle) => "💫 关闭窗口",
-        (Language::TraditionalChinese, RawKey::CloseWindowTitle) => "💫 關閉視窗",
-        (Language::Japanese, RawKey::CloseWindowTitle) => "💫 ウィンドウを閉じる",
+        (Language::English, RawKey::CloseAction) => "When closing the window",
+        (Language::SimplifiedChinese, RawKey::CloseAction) => "关闭窗口时",
+        (Language::TraditionalChinese, RawKey::CloseAction) => "關閉視窗時",
+        (Language::Japanese, RawKey::CloseAction) => "ウィンドウを閉じるとき",
 
-        (Language::English, RawKey::MinimizeToTrayBtn) => "🗕  Minimize to Tray",
-        (Language::SimplifiedChinese, RawKey::MinimizeToTrayBtn) => "🗕  最小化到托盘",
-        (Language::TraditionalChinese, RawKey::MinimizeToTrayBtn) => "🗕  最小化至托盤",
-        (Language::Japanese, RawKey::MinimizeToTrayBtn) => "🗕  トレイに最小化",
+        (Language::English, RawKey::MinimizeToTray) => "Minimize to Tray",
+        (Language::SimplifiedChinese, RawKey::MinimizeToTray) => "最小化到托盘",
+        (Language::TraditionalChinese, RawKey::MinimizeToTray) => "最小化至托盤",
+        (Language::Japanese, RawKey::MinimizeToTray) => "トレイに最小化",
 
-        (Language::English, RawKey::ExitProgramBtn) => "🚪  Exit Program",
-        (Language::SimplifiedChinese, RawKey::ExitProgramBtn) => "🚪  退出程序",
-        (Language::TraditionalChinese, RawKey::ExitProgramBtn) => "🚪  退出程式",
-        (Language::Japanese, RawKey::ExitProgramBtn) => "🚪  プログラムを終了",
+        (Language::English, RawKey::ExitProgram) => "Exit Program",
+        (Language::SimplifiedChinese, RawKey::ExitProgram) => "退出程序",
+        (Language::TraditionalChinese, RawKey::ExitProgram) => "退出程式",
+        (Language::Japanese, RawKey::ExitProgram) => "プログラムを終了",
 
         (Language::English, RawKey::ToggleKeySection) => "⌨ Toggle Key",
         (Language::SimplifiedChinese, RawKey::ToggleKeySection) => "⌨ 开关键",
@@ -2436,20 +2422,16 @@ mod tests {
             translations.settings_dialog_title(),
             "⚙ Settings ~ Configuration Panel ~"
         );
-        assert_eq!(translations.close_window_title(), "💫 Close Window");
+        assert_eq!(translations.close_action(), "When closing the window");
         assert_eq!(translations.error_title(), "❌ Configuration Error");
-        assert_eq!(translations.close_subtitle(), "What would you like to do?");
     }
 
     #[test]
     fn test_action_button_translations() {
         let translations = CachedTranslations::new(Language::English);
 
-        assert_eq!(
-            translations.minimize_to_tray_button(),
-            "🗕  Minimize to Tray"
-        );
-        assert_eq!(translations.exit_program_button(), "🚪  Exit Program");
+        assert_eq!(translations.minimize_to_tray(), "Minimize to Tray");
+        assert_eq!(translations.exit_program(), "Exit Program");
         assert_eq!(translations.cancel_close_button(), "↩  Cancel");
     }
 

@@ -206,7 +206,7 @@ const EXPECTED_VIBRATION_KEYS: &[&str] = &[
 ];
 
 const EXPECTED_APP_KEYS: &[&str] = &[
-    "always_on_top", "audio_haptics", "trigger_rumble", "chord_exclusive_keys", "classic_mode", "combo_key_gap_ms",
+    "always_on_top", "audio_haptics", "trigger_rumble", "chord_exclusive_keys", "classic_mode", "close_action", "combo_key_gap_ms",
     "current_preset", "dark_mode", "device_api_preferences", "dfo_player",
     "event_duration", "guide_seen", "hid_baselines", "hid_slot_usages",
     "input_timeout", "interval", "language", "mappings", "minimal_mode",
@@ -383,23 +383,32 @@ fn trigger_rumble_config_round_trips_independent_settings() {
 
     let mut config = AppConfig::default();
     config.trigger_rumble.left = TriggerMotorConfig {
-        enabled: true, strength: 20, mode: TriggerRumbleMode::Pulse, pulse_ms: 180,
+        enabled: true, min_strength: 5, max_strength: 20, travel_start: 10, travel_end: 80, mode: TriggerRumbleMode::Pulse,
         ..TriggerMotorConfig::default()
     };
     config.trigger_rumble.right = TriggerMotorConfig {
-        strength: 70, release_ms: 60, ..TriggerMotorConfig::default()
+        min_strength: 12, max_strength: 70, ..TriggerMotorConfig::default()
     };
     let saved = toml::to_string(&config).unwrap();
     let restored: AppConfig = toml::from_str(&saved).unwrap();
     assert!(restored.trigger_rumble.left.enabled);
-    assert_eq!(restored.trigger_rumble.left.strength, 20);
+    assert_eq!(restored.trigger_rumble.left.max_strength, 20);
     assert!(!restored.trigger_rumble.right.enabled);
-    assert_eq!(restored.trigger_rumble.right.strength, 70);
+    assert_eq!(restored.trigger_rumble.right.max_strength, 70);
     assert_eq!(restored.trigger_rumble.left.mode, TriggerRumbleMode::Pulse);
-    assert_eq!(restored.trigger_rumble.left.pulse_ms, 180);
-    assert_eq!(restored.trigger_rumble.right.release_ms, 60);
+    assert_eq!(restored.trigger_rumble.left.min_strength, 5);
+    assert_eq!(restored.trigger_rumble.left.travel_start, 10);
+    assert_eq!(restored.trigger_rumble.left.travel_end, 80);
+    assert_eq!(restored.trigger_rumble.right.min_strength, 12);
 
-    let old_style: TriggerMotorConfig = toml::from_str("enabled = true\nstrength = 10").unwrap();
-    assert_eq!(old_style.mode, TriggerRumbleMode::Hold);
+    let old_style: TriggerMotorConfig = toml::from_str(
+        "enabled = true\nstrength = 10\npulse_ms = 210\nrelease_ms = 0\nmode = 'pulse'",
+    ).unwrap();
+    assert_eq!(old_style.mode, TriggerRumbleMode::Pulse);
+    assert_eq!(old_style.min_strength, 0);
+    assert_eq!(old_style.max_strength, 10);
+    assert_eq!(old_style.travel_start, 0);
+    assert_eq!(old_style.travel_end, 100);
+    assert_eq!(old_style.pulse_ms, 210);
     assert_eq!(old_style.release_ms, 0);
 }

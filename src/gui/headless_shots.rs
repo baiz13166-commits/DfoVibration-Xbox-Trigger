@@ -191,7 +191,6 @@ pub fn run(plan: &ShotPlan, base_config: &AppConfig) -> anyhow::Result<Vec<Shot>
             for (dialog, slug) in [
                 (DialogForShot::Settings, "dialog-settings"),
                 (DialogForShot::About, "dialog-about"),
-                (DialogForShot::Close, "dialog-close"),
             ] {
                 app.gui.set_dialog(dialog, true);
                 let out = app.warmup(3);

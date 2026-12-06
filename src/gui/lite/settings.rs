@@ -100,20 +100,18 @@ impl SorahkGui {
                 });
             },
         );
-
-        ui.add_space(SP_M);
-        ui.label(th.hint_text(
-            "提示：关闭窗口不会退出程序（默认最小化到托盘）；要完全退出请用托盘菜单的「退出」。",
-        ));
     }
 
-    /// 外观与语言卡：深色/浅色 + 界面语言（都是即时生效 + 落盘）。
+    /// 外观、语言与关闭行为（即时生效并保存）。
     fn lite_appearance_card(&mut self, ui: &mut egui::Ui, th: &Theme) {
-        let (dark, language) = self.backend.with_config(|c| (c.dark_mode, c.language));
+        let (dark, language, saved_close_action) = self
+            .backend
+            .with_config(|c| (c.dark_mode, c.language, c.close_action));
+        let mut close_action = saved_close_action;
         let mut set_dark: Option<bool> = None;
         let mut set_lang: Option<crate::i18n::Language> = None;
 
-        th.card(ui, Some("外观与语言"), |ui| {
+        th.card(ui, Some("常规设置"), |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("主题").size(13.0).color(th.text));
                 ui.add_space(SP_S);
@@ -153,9 +151,23 @@ impl SorahkGui {
                     });
             });
             ui.add_space(SP_XS);
+            ui.horizontal(|ui| {
+                ui.label(self.translations.close_action());
+                crate::gui::settings_dialog::close_action_combo(
+                    ui,
+                    &self.translations,
+                    &mut close_action,
+                );
+            });
+            ui.add_space(SP_XS);
             ui.label(th.hint_text("改完立即生效，不用重启。"));
         });
 
+        if close_action != saved_close_action {
+            let _ = self
+                .backend
+                .update_config(crate::ui_api::Commit::Save, |c| c.close_action = close_action);
+        }
         if let Some(v) = set_dark {
             self.dark_mode = v;
             let _ = self

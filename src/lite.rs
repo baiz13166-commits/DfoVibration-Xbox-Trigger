@@ -105,7 +105,7 @@ pub fn run() -> anyhow::Result<()> {
      * 老代码复用完整版托盘模块（crate::tray），而那份实现依赖键盘钩子注册的全局 AppState ——
      * 简版不装键盘钩子，托盘线程必然 `TRAY_INIT Failed to get app state`，窗口一隐藏
      * 就没有任何恢复入口。现在 `LiteTray` 直接持 state，菜单也去掉连发暂停项。
-     * 真正退出仍走托盘菜单 / 关闭确认弹窗里的「退出」。 */
+     * 托盘菜单的「退出」会结束程序。 */
     if state.show_tray_icon() {
         let tray_state = state.clone();
         crate::util::spawn_supervised("lite-tray", move || {
@@ -114,7 +114,10 @@ pub fn run() -> anyhow::Result<()> {
                 tray_state.should_exit.clone(),
             ) {
                 Ok(tray) => {
-                    if let Err(e) = tray.run_message_loop() {
+                    tray_state.set_tray_available(true);
+                    let result = tray.run_message_loop();
+                    tray_state.set_tray_available(false);
+                    if let Err(e) = result {
                         crate::util::crash_log("LITE_TRAY_LOOP", &e.to_string());
                     }
                 }

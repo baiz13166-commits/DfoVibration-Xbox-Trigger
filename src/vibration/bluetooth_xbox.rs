@@ -92,6 +92,11 @@ fn read_triggers(slot: u32) -> Option<[f64; 2]> {
 
 
 fn rumble_report(previous: [u16; 4], levels: [u16; 4], refresh: bool) -> Option<[u8; 9]> {
+    let encode = |level: u16| {
+        ((u32::from(level) * 100 + u32::from(u16::MAX) / 2) / u32::from(u16::MAX)) as u8
+    };
+    let previous = previous.map(encode);
+    let levels = levels.map(encode);
     let mut mask = 0;
     for (index, bit) in MOTOR_BITS.into_iter().enumerate() {
         if (levels[index] != previous[index]) || (refresh && levels[index] != 0) {
@@ -101,9 +106,7 @@ fn rumble_report(previous: [u16; 4], levels: [u16; 4], refresh: bool) -> Option<
     if mask == 0 {
         return None;
     }
-    let [left, right, lt, rt] = levels.map(|level| {
-        ((u32::from(level) * 100 + u32::from(u16::MAX) / 2) / u32::from(u16::MAX)) as u8
-    });
+    let [left, right, lt, rt] = levels;
     // A short hardware timeout also stops the motors after RF loss or process termination.
     Some([0x03, mask, lt, rt, left, right, 25, 0, 0])
 }
@@ -121,6 +124,7 @@ mod tests {
         assert_eq!(rumble_report([0, 0, 0, rt], [0, 0, 0, rt], true).unwrap()[1], 4);
         assert_eq!(rumble_report([0; 4], [0; 4], true), None);
         assert_eq!(rumble_report([0; 4], [lt, rt, 0, 0], false).unwrap()[1], 3);
+        assert_eq!(rumble_report([0, 0, lt, rt], [0, 0, lt + 1, rt], false), None);
     }
 
     #[test]

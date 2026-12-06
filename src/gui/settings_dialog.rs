@@ -1,6 +1,6 @@
 //! Settings dialog implementation.
 
-use crate::config::KeyMapping;
+use crate::config::{CloseAction, KeyMapping};
 use crate::gui::SorahkGui;
 use crate::gui::types::KeyCaptureMode;
 use crate::i18n::CachedTranslations;
@@ -13,6 +13,21 @@ use smallvec::SmallVec;
 use std::str::FromStr;
 
 const TEXT_TRUNCATE_LEN: usize = 9;
+
+pub(super) fn close_action_combo(ui: &mut egui::Ui, t: &CachedTranslations, value: &mut CloseAction) {
+    let selected = match value {
+        CloseAction::MinimizeToTray => t.minimize_to_tray(),
+        CloseAction::Exit => t.exit_program(),
+    };
+
+    egui::ComboBox::from_id_salt("close_action")
+        .selected_text(selected)
+        .width(160.0)
+        .show_ui(ui, |ui| {
+            ui.selectable_value(value, CloseAction::MinimizeToTray, t.minimize_to_tray());
+            ui.selectable_value(value, CloseAction::Exit, t.exit_program());
+        });
+}
 
 /// Gets localized display name for a capture mode.
 fn get_capture_mode_display_name(t: &CachedTranslations, mode: CaptureMode) -> &str {
@@ -996,6 +1011,10 @@ impl SorahkGui {
                                         .spacing([20.0, 8.0])
                                         .min_col_width(available * 0.35)
                                         .show(ui, |ui| {
+                                            ui.label(t.close_action());
+                                            close_action_combo(ui, t, &mut temp_config.close_action);
+                                            ui.end_row();
+
                                             // Language
                                             ui.label(t.language());
                                             egui::ComboBox::from_id_salt(

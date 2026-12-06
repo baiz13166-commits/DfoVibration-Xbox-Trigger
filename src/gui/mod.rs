@@ -127,8 +127,6 @@ pub struct SorahkGui {
     pub job_import_sel: usize,
     /// 导入提示
     pub vib_import_msg: Option<String>,
-    /// Close confirmation dialog visibility
-    show_close_dialog: bool,
     /// Settings dialog visibility
     show_settings_dialog: bool,
     /// About dialog visibility
@@ -214,8 +212,6 @@ pub struct SorahkGui {
     mouse_direction_mapping_idx: Option<usize>,
     /// Index of mapping being edited for mouse scroll (None for new mapping)
     mouse_scroll_mapping_idx: Option<usize>,
-    /// Whether to minimize to tray on close
-    minimize_on_close: bool,
     /// Current theme mode
     dark_mode: bool,
     /// Temporary config during settings edit
@@ -275,8 +271,6 @@ pub struct SorahkGui {
     parsed_switch_key: ParsedSwitchKey,
     /// VK key states for switch key detection (16 bits using modulo mapping)
     last_vk_state: u16,
-    /// Close dialog highlight expiration time
-    dialog_highlight_until: Option<std::time::Instant>,
     /// Pause state before entering settings
     was_paused_before_settings: Option<bool>,
     /// Error message for duplicate mapping
@@ -434,7 +428,6 @@ impl SorahkGui {
             vib_import_sel: 0,
             job_import_sel: 0,
             vib_import_msg: None,
-            show_close_dialog: false,
             show_settings_dialog: false,
             show_about_dialog: false,
             show_guide: false,
@@ -476,8 +469,6 @@ impl SorahkGui {
             mouse_scroll_dialog: None,
             mouse_direction_mapping_idx: None,
             mouse_scroll_mapping_idx: None,
-            minimize_on_close: true,
-            dialog_highlight_until: None,
             dark_mode,
             temp_config: None,
             new_mapping_trigger: String::new(),
@@ -788,7 +779,6 @@ impl SorahkGui {
                     self.device_manager_dialog = None; // 让下一帧按配置重建
                 }
             }
-            DialogForShot::Close => self.show_close_dialog = open,
         }
     }
 
@@ -811,5 +801,4 @@ pub enum DialogForShot {
     Settings,
     About,
     DeviceManager,
-    Close,
 }

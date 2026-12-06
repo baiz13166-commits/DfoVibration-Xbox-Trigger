@@ -29,7 +29,7 @@ impl eframe::App for SorahkGui {
         // }
         /* ★v24.18 用户要求"退出时的模式记忆": 极简/经典/完整在切换时本来就会落盘,
          * 这里在**真正退出**时再兜底存一次 (含窗口几何), 保证下次打开还是同一模式。
-         * (点 x 只是收进托盘, 不会走到这里)
+         * (收进托盘时不会走到这里)
          * ★R2.14: 落盘+退出统一走 backend (backend.quit = flush_all + exit)。 */
         self.backend.quit();
     }
@@ -127,6 +127,10 @@ impl SorahkGui {
              * 这里兜底补写脏数据 (语义同旧"退出前强制落盘")。 */
             self.backend.flush_all();
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+
+        if self.handle_window_close(ctx) {
             return;
         }
 
@@ -279,9 +283,6 @@ impl SorahkGui {
             self.show_about_dialog = true;
         }
 
-        // Handle close dialog
-        self.handle_close_dialog(ctx, &frame_state);
-
         // Show dialogs
         if self.show_settings_dialog {
             self.render_settings_dialog(ctx);
@@ -416,167 +417,22 @@ impl SorahkGui {
 
 impl SorahkGui {
 
-    /// Handles close dialog display and interaction logic.
-    pub(super) fn handle_close_dialog(&mut self, ctx: &egui::Context, frame_state: &FrameState) {
-        if ctx.input(|i| i.viewport().close_requested()) {
-            if frame_state.should_exit {
-                // Allow close
-            } else if self.minimize_on_close {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-
-                if !self.show_close_dialog {
-                    self.show_close_dialog = true;
-                    self.dialog_highlight_until = None;
-                    // Restore window when showing close dialog
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
-                } else {
-                    self.dialog_highlight_until =
-                        Some(std::time::Instant::now() + std::time::Duration::from_millis(500));
-                    ctx.request_repaint();
-                }
-            }
+    pub(super) fn handle_window_close(&mut self, ctx: &egui::Context) -> bool {
+        if !ctx.input(|i| i.viewport().close_requested()) {
+            return false;
         }
 
-        if self.show_close_dialog {
-            self.render_close_dialog(ctx);
+        if self.backend.should_minimize_on_window_close() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.hidden_to_tray = true;
+            self.tray_hidden_at = Some(std::time::Instant::now());
+            self.tray_ws_trimmed = false;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
+        // Without CancelClose, eframe closes the window and calls on_exit.
+        true
     }
-
-
-    /// Renders the close confirmation dialog.
-    pub(super) fn render_close_dialog(&mut self, ctx: &egui::Context) {
-        let t = &self.translations;
-        let th = self.theme();
-        let should_highlight = self
-            .dialog_highlight_until
-            .map(|until| std::time::Instant::now() < until)
-            .unwrap_or(false);
-
-        if should_highlight {
-            ctx.request_repaint();
-        }
-
-        let window = egui::Window::new("")
-            .title_bar(false)
-            .collapsible(false)
-            .resizable(false)
-            .fixed_size([400.0, 300.0])
-            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-            .frame(
-                egui::Frame::window(&ctx.style())
-                    .fill(th.card)
-                    .corner_radius(egui::CornerRadius::same(20))
-                    .stroke(if should_highlight {
-                        egui::Stroke::new(3.0, th.warn)
-                    } else {
-                        egui::Stroke::NONE
-                    })
-                    .shadow(egui::epaint::Shadow {
-                        offset: [0, 4],
-                        blur: 10,
-                        spread: 2,
-                        color: egui::Color32::from_rgba_premultiplied(0, 0, 0, 40),
-                    }),
-            );
-
-        window.show(ctx, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.add_space(25.0);
-
-                ui.label(
-                    egui::RichText::new(t.close_window_title())
-                        .size(22.0)
-                        .strong()
-                        .color(th.title),
-                );
-
-                ui.add_space(8.0);
-                ui.label(
-                    egui::RichText::new(t.close_subtitle())
-                        .size(13.0)
-                        .italics()
-                        .color(th.hint),
-                );
-
-                ui.add_space(30.0);
-
-                let button_width = 320.0;
-                let button_height = 32.0;
-                let tray_enabled = self.backend.with_config(|c| c.show_tray_icon);
-
-                if tray_enabled {
-                    let minimize_btn = egui::Button::new(
-                        egui::RichText::new(t.minimize_to_tray_button())
-                            .size(14.0)
-                            .color(egui::Color32::WHITE)
-                            .strong(),
-                    )
-                    .fill(th.btn_primary)
-                    .corner_radius(12.0);
-
-                    if ui
-                        .add_sized([button_width, button_height], minimize_btn)
-                        .clicked()
-                    {
-                        self.show_close_dialog = false;
-                        // 真正的托盘化: 隐藏窗口 (任务栏按钮消失, 只剩托盘图标)。
-                        // 旧实现 Minimized(true) 只是最小化到任务栏, 且 winit 的
-                        // set_minimized(false) 在 Win11 上恢复经常静默失效。
-                        // 隐藏/显示 (Visible) 是 winit 可靠路径; 恢复另有托盘侧
-                        // Win32 直连 (TrayIcon::restore_main_window) 双保险。
-                        /* ★R2.16: 记账 + 计时。egui 的 ViewportInfo 没有 visible 字段,
-                         * 不自己记的话下一帧根本不知道已经藏起来了 (会继续 30fps 跑完整帧)。*/
-                        self.hidden_to_tray = true;
-                        self.tray_hidden_at = Some(std::time::Instant::now());
-                        self.tray_ws_trimmed = false;
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-                    }
-
-                    ui.add_space(12.0);
-                }
-
-                let exit_btn = egui::Button::new(
-                    egui::RichText::new(t.exit_program_button())
-                        .size(14.0)
-                        .color(egui::Color32::WHITE)
-                        .strong(),
-                )
-                .fill(th.btn_danger)
-                .corner_radius(12.0);
-
-                if ui
-                    .add_sized([button_width, button_height], exit_btn)
-                    .clicked()
-                {
-                    self.show_close_dialog = false;
-                    /* ★R2.14: 退出 = backend 落盘 + 通知运行线程收尾 */
-                    self.backend.quit();
-                }
-
-                ui.add_space(12.0);
-
-                let cancel_btn = egui::Button::new(
-                    egui::RichText::new(t.cancel_close_button())
-                        .size(13.0)
-                        .color(th.btn_secondary_text),
-                )
-                .fill(th.btn_secondary)
-                .corner_radius(10.0);
-
-                if ui
-                    .add_sized([button_width, button_height], cancel_btn)
-                    .clicked()
-                {
-                    self.show_close_dialog = false;
-                }
-
-                ui.add_space(15.0);
-            });
-        });
-    }
-
 
     /// Handles switch key input detection using GetAsyncKeyState.
     #[inline]
@@ -1481,7 +1337,7 @@ impl SorahkGui {
 
         // RTL 布局: 先添加的在最右。Windows 惯例从左到右 = ─ □ ✕
         if ctrl(ui, ic::X, "关闭", true) {
-            // 触发 close_requested → 走已有的关闭确认弹窗
+            // 与系统关闭事件共用关闭行为设置。
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
         if ctrl(
@@ -1545,4 +1401,50 @@ impl SorahkGui {
         }
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::backend::BackendService;
+    use crate::config::{AppConfig, CloseAction};
+    use crate::state::AppState;
+    use std::sync::Arc;
+
+    #[test]
+    fn window_close_uses_saved_action_and_tray_availability() {
+        for (action, show_tray_icon, tray_available, should_hide) in [
+            (CloseAction::MinimizeToTray, true, true, true),
+            (CloseAction::Exit, true, true, false),
+            (CloseAction::MinimizeToTray, false, true, false),
+            (CloseAction::MinimizeToTray, true, false, false),
+        ] {
+            let config = AppConfig {
+                close_action: action,
+                show_tray_icon,
+                ..AppConfig::default()
+            };
+            let state = Arc::new(AppState::new(config.clone()).unwrap());
+            state.set_tray_available(tray_available);
+            let backend = Arc::new(BackendService::new(state.clone(), config, "Config.toml"));
+            let mut gui = SorahkGui::new(backend);
+            let context = egui::Context::default();
+            let root = egui::ViewportId::ROOT;
+            let mut input = egui::RawInput::default();
+            input.viewports.get_mut(&root).unwrap().events.push(egui::ViewportEvent::Close);
+
+            let output = context.run(input, |ctx| gui.update_ctx(ctx));
+            let commands = &output.viewport_output[&root].commands;
+            assert_eq!(commands.contains(&egui::ViewportCommand::CancelClose), should_hide);
+            assert_eq!(commands.contains(&egui::ViewportCommand::Visible(false)), should_hide);
+            assert_eq!(gui.hidden_to_tray, should_hide);
+
+            if should_hide {
+                state.request_show_window();
+                let output = context.run(egui::RawInput::default(), |ctx| gui.update_ctx(ctx));
+                assert!(output.viewport_output[&root].commands.contains(&egui::ViewportCommand::Visible(true)));
+                assert!(!gui.hidden_to_tray);
+            }
+        }
+    }
 }

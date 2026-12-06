@@ -620,6 +620,13 @@ impl BackendService {
     // 注: 这里集中放"托盘请求/暂停/切换键"等主窗口每帧需要的细粒度透传;
     // 领域方法分布在各领域文件 (mappings/vibration/audio/capture/devices)。
 
+    pub fn should_minimize_on_window_close(&self) -> bool {
+        self.app.tray_available()
+            && self.with_config(|c| {
+                c.show_tray_icon && c.close_action == crate::config::CloseAction::MinimizeToTray
+            })
+    }
+
     /// 退出标志 (托盘"退出"置位)。
     pub fn should_exit(&self) -> bool {
         self.app.should_exit()
