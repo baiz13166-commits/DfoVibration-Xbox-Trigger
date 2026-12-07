@@ -8,7 +8,9 @@
 - 扳机页顶部可以保存和读取五组自定义名称的配置，每组同时保存左右扳机。
 - 在「设置 → 全局配置 → 关闭窗口时」选择最小化到托盘或退出程序。
 
-曲线版能读取旧版 Config.toml，把旧的扳机行程和力度范围显示为等效直线。已有公开版本见 [Releases](https://github.com/baiz13166-commits/DfoVibration-Xbox-Trigger/releases)。
+从 [GitHub Releases](https://github.com/baiz13166-commits/DfoVibration-Xbox-Trigger/releases/tag/r2.19-xbox-trigger-curve-usb-presets) 下载 Windows x64 版。旧版的扳机行程和力度范围会显示为等效直线。
+
+[新版界面截图](docs/images/xbox-trigger-curve-usb.png)
 
 本项目沿用 [MIT 许可证](LICENSE)。以下为原项目说明。
 
