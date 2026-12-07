@@ -28,6 +28,27 @@ use crate::state::{InputDevice, LiveHidState, PresetSwitchBinding};
 // UiSnapshot —— 运行态快照 (后端聚合，UI 只读)
 // ═══════════════════════════════════════════════════════════════════════
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub(crate) enum TriggerConnection {
+    #[default]
+    None,
+    Bluetooth,
+    Usb,
+    Windows,
+}
+
+impl TriggerConnection {
+    pub(crate) fn from_raw(value: u8) -> Self {
+        match value {
+            1 => Self::Bluetooth,
+            2 => Self::Usb,
+            3 => Self::Windows,
+            _ => Self::None,
+        }
+    }
+}
+
 /// 每帧一次的运行态聚合快照。字段全部来自引擎原子量 / 后端服务，
 /// UI 渲染**只允许**从这里与 `with_config` 取数据。
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

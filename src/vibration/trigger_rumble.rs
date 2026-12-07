@@ -4,10 +4,11 @@ use std::time::{Duration, Instant};
 use windows::Gaming::Input::{Gamepad, GamepadVibration, RawGameController};
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
 
-use super::bluetooth_xbox::BluetoothXbox;
+use super::direct_xbox::DirectXbox;
 use super::core::{invalidate_xinput_write_cache, send_vibration, send_vibration_force_zero};
 use crate::config::{TriggerCurve, TriggerMotorConfig, TriggerRumbleMode};
 use crate::state::AppState;
+use crate::ui_api::TriggerConnection;
 
 const MICROSOFT_VENDOR_ID: u16 = 0x045e;
 const REST_THRESHOLD: f64 = 0.004;
@@ -92,8 +93,8 @@ impl Drop for WinRt {
 
 #[derive(Default)]
 pub(super) struct TriggerOutput {
-    bluetooth: Option<BluetoothXbox>,
-    next_bluetooth_scan: Option<Instant>,
+    direct: Option<DirectXbox>,
+    next_direct_scan: Option<Instant>,
     motors: [TriggerMotor; 2],
     pad: Option<Gamepad>,
     last_levels: [u16; 4],
@@ -111,30 +112,30 @@ impl TriggerOutput {
         state.trigger_rumble_waiting_game.store(enabled && !allowed, Relaxed);
 
         let grip = [left, right];
-        let connected = if allowed {
+        let connection = if allowed {
             self.write_xbox(grip, configs, Instant::now())
         } else {
             self.stop();
-            false
+            TriggerConnection::None
         };
-        state.trigger_rumble_connected.store(connected, Relaxed);
-        if !connected {
+        state.trigger_rumble_connection.store(connection as u8, Relaxed);
+        if connection == TriggerConnection::None {
             send_vibration(left, right);
         }
     }
 
-    fn write_xbox(&mut self, [left, right]: [u16; 2], [lt, rt]: [TriggerMotorConfig; 2], now: Instant) -> bool {
-        if self.bluetooth.is_none() && self.next_bluetooth_scan.is_none_or(|end| now >= end) {
-            self.next_bluetooth_scan = Some(now + DEVICE_SCAN_INTERVAL);
-            if let Some(pad) = BluetoothXbox::open() {
+    fn write_xbox(&mut self, [left, right]: [u16; 2], [lt, rt]: [TriggerMotorConfig; 2], now: Instant) -> TriggerConnection {
+        if self.direct.is_none() && self.next_direct_scan.is_none_or(|end| now >= end) {
+            self.next_direct_scan = Some(now + DEVICE_SCAN_INTERVAL);
+            if let Some(pad) = DirectXbox::open() {
                 self.detach_wgi();
                 self.motors = Default::default();
                 send_vibration_force_zero();
                 invalidate_xinput_write_cache();
-                self.bluetooth = Some(pad);
+                self.direct = Some(pad);
             }
         }
-        if let Some(pad) = &mut self.bluetooth {
+        if let Some(pad) = &mut self.direct {
             if let Some([left_axis, right_axis]) = pad.trigger_positions() {
                 let levels = [
                     left,
@@ -143,12 +144,12 @@ impl TriggerOutput {
                     self.motors[1].level(now, right_axis, rt),
                 ];
                 if pad.write(levels).is_ok() {
-                    return true;
+                    return pad.connection;
                 }
             }
-            self.bluetooth = None;
+            self.direct = None;
             self.motors = Default::default();
-            self.next_bluetooth_scan = Some(now + DEVICE_SCAN_INTERVAL);
+            self.next_direct_scan = Some(now + DEVICE_SCAN_INTERVAL);
         }
 
         if self.next_scan.is_none_or(|deadline| now >= deadline) {
@@ -157,7 +158,7 @@ impl TriggerOutput {
                 self.apartment = WinRt::initialize().ok();
             }
             if self.apartment.is_none() {
-                return false;
+                return TriggerConnection::None;
             }
             let first_pad = Gamepad::Gamepads().ok().and_then(|pads| {
                 let mut first = None;
@@ -183,10 +184,10 @@ impl TriggerOutput {
             }
         }
 
-        let Some(pad) = &self.pad else { return false };
+        let Some(pad) = &self.pad else { return TriggerConnection::None };
         let Ok(reading) = pad.GetCurrentReading() else {
             self.detach_wgi();
-            return false;
+            return TriggerConnection::None;
         };
         let levels = [
             left,
@@ -199,12 +200,12 @@ impl TriggerOutput {
         if levels != self.last_levels || refresh {
             if pad.SetVibration(vibration(levels)).is_err() {
                 self.detach_wgi();
-                return false;
+                return TriggerConnection::None;
             }
             self.last_levels = levels;
             self.last_write = Some(now);
         }
-        true
+        TriggerConnection::Windows
     }
 
     fn detach_wgi(&mut self) {
@@ -218,11 +219,11 @@ impl TriggerOutput {
     }
 
     pub(super) fn stop(&mut self) {
-        self.bluetooth = None;
+        self.direct = None;
         self.detach_wgi();
         self.motors = Default::default();
         self.next_scan = None;
-        self.next_bluetooth_scan = None;
+        self.next_direct_scan = None;
     }
 }
 

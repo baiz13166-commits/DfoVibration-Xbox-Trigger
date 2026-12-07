@@ -31,7 +31,7 @@ use windows::Win32::System::Memory::{
 use crate::state::AppState;
 
 pub(crate) mod core;
-mod bluetooth_xbox;
+mod direct_xbox;
 mod trigger_rumble;
 mod s1;
 mod s4;

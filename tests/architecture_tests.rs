@@ -206,7 +206,7 @@ const EXPECTED_VIBRATION_KEYS: &[&str] = &[
 ];
 
 const EXPECTED_APP_KEYS: &[&str] = &[
-    "always_on_top", "audio_haptics", "trigger_rumble", "chord_exclusive_keys", "classic_mode", "close_action", "combo_key_gap_ms",
+    "always_on_top", "audio_haptics", "trigger_rumble", "trigger_rumble_presets", "chord_exclusive_keys", "classic_mode", "close_action", "combo_key_gap_ms",
     "current_preset", "dark_mode", "device_api_preferences", "dfo_player",
     "event_duration", "guide_seen", "hid_baselines", "hid_slot_usages",
     "input_timeout", "interval", "language", "mappings", "minimal_mode",

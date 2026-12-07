@@ -1,4 +1,5 @@
 use crate::config::{TriggerCurve, TriggerCurvePoint, TriggerMotorConfig, TriggerRumbleMode};
+use crate::ui_api::TriggerConnection;
 
 use super::theme::{SP_L, SP_M, SP_S, SP_XS, Theme};
 use super::{SorahkGui, egui, widgets};
@@ -11,6 +12,23 @@ const HANDLE_HIT_RADIUS: f32 = 16.0;
 impl SorahkGui {
     pub(super) fn render_trigger_rumble_page(&mut self, ui: &mut egui::Ui) {
         let th = self.theme();
+        let enabled = self.backend.with_config(|c| {
+            [c.trigger_rumble.left, c.trigger_rumble.right].into_iter().any(TriggerMotorConfig::has_feedback)
+        });
+        let status = if !enabled {
+            "左右扳机当前无震动输出"
+        } else if self.backend.trigger_rumble_waiting_game() {
+            "等待白名单游戏进入前台"
+        } else {
+            match self.backend.trigger_rumble_connection() {
+                TriggerConnection::Usb => "已检测到 Xbox 手柄 · USB 直连",
+                TriggerConnection::Bluetooth => "已检测到 Xbox 手柄 · 蓝牙",
+                TriggerConnection::Windows => "已检测到 Xbox 手柄 · Windows 通用接口",
+                TriggerConnection::None => "等待 Xbox 手柄连接",
+            }
+        };
+        super::trigger_preset_dialog::preset_bar(ui, &th, &self.backend, status);
+        ui.add_space(SP_M);
         let mut config = self.backend.with_config(|c| c.trigger_rumble);
 
         let left_changed = motor_card(ui, &th, "左扳机 LT", &mut config.left);
@@ -19,17 +37,7 @@ impl SorahkGui {
         if left_changed || right_changed {
             self.backend.update_trigger_rumble(config);
         }
-
-        if [config.left, config.right].into_iter().any(TriggerMotorConfig::has_feedback) {
-            ui.add_space(SP_XS);
-            let status = if self.backend.trigger_rumble_waiting_game() {
-                "等待白名单游戏进入前台"
-            } else if self.backend.trigger_rumble_connected() {
-                "已检测到 Xbox 手柄，可以按 LT 或 RT 试震"
-            } else {
-                "等待 Xbox 手柄连接"
-            };
-            ui.label(th.hint_text(status));
+        if enabled {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
         }
     }

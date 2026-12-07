@@ -345,7 +345,7 @@ pub struct AppState {
     /// ★v24.50 音频震动模式运行态 (独立可选引擎; 关闭态输出恒 0, 对 DLL 震动/连发主模式零影响)
     pub audio_hap: audio_state::AudioHapState,
     pub(crate) trigger_rumble_config: RwLock<crate::config::TriggerRumbleConfig>,
-    pub(crate) trigger_rumble_connected: AtomicBool,
+    pub(crate) trigger_rumble_connection: AtomicU8,
     pub(crate) trigger_rumble_waiting_game: AtomicBool,
     /// Whether damage-font hit events are enabled (default off)
     pub vibration_font_hits: AtomicBool,
@@ -743,7 +743,7 @@ impl AppState {
                 a
             },
             trigger_rumble_config: RwLock::new(config.trigger_rumble),
-            trigger_rumble_connected: AtomicBool::new(false),
+            trigger_rumble_connection: AtomicU8::new(0),
             trigger_rumble_waiting_game: AtomicBool::new(false),
             vibration_font_hits: AtomicBool::new(true),
             vibration_connected: AtomicBool::new(false),

@@ -156,6 +156,21 @@ impl ConfigStore {
         Ok(())
     }
 
+    /// Commit a configuration edit only after the updated file is written successfully.
+    pub(crate) fn update_config_saved<R>(
+        &self,
+        edit: impl FnOnce(&mut AppConfig) -> Result<R>,
+    ) -> Result<R> {
+        let _save = util::write_guard(&self.save_lock);
+        let mut current = util::write_guard(&self.lock);
+        let mut updated = current.clone();
+        let result = edit(&mut updated)?;
+        updated.save_config_only(&self.path)?;
+        *current = updated;
+        util::write_guard(&self.cfg_deb).dirty = false;
+        Ok(result)
+    }
+
     /// 立即只写 Config.toml (设置弹窗保存路径专用，见 [`Commit::SaveConfigOnly`])。
     pub(crate) fn save_config_only_now(&self) -> Result<()> {
         let _g = util::read_guard(&self.save_lock);

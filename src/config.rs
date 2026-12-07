@@ -1781,6 +1781,8 @@ pub struct AppConfig {
     pub audio_haptics: AudioHapticsConfig,
     #[serde(default)]
     pub trigger_rumble: TriggerRumbleConfig,
+    #[serde(default)]
+    pub trigger_rumble_presets: [TriggerRumblePreset; TRIGGER_PRESET_SLOTS],
     /// ★v24.55 检查更新 (默认开自动检查; 见 [`UpdateConfig`])
     #[serde(default)]
     pub update: UpdateConfig,
@@ -2093,6 +2095,16 @@ mod trigger_curve;
 pub use trigger_curve::TriggerCurvePoint;
 pub(crate) use trigger_curve::TriggerCurve;
 
+pub const TRIGGER_PRESET_SLOTS: usize = 5;
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct TriggerRumblePreset {
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settings: Option<TriggerRumbleConfig>,
+}
+
 /// Xbox LT and RT each have their own switch and response curve.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
@@ -2190,6 +2202,7 @@ impl Default for AppConfig {
             chord_exclusive_keys: Vec::new(),
             audio_haptics: AudioHapticsConfig::default(),
             trigger_rumble: TriggerRumbleConfig::default(),
+            trigger_rumble_presets: Default::default(),
             update: UpdateConfig::default(),
             vib_edition_asked: false,
             switch_key: String::new(),

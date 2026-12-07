@@ -10,6 +10,7 @@ mod error_dialog;
 mod fonts;
 mod audio_page;
 mod trigger_rumble_page;
+mod trigger_preset_dialog;
 /* ★R2.12: 组合键纯逻辑 (validate_chord_trigger / validate_all_chords / chord_* )
  * 要能被 tests/ 下的集成测试直接调用, 这里从私有模块放开为 pub。
  * 模块内部仍按 mod.rs 的 pub use 导出, 不改变任何运行时行为。 */

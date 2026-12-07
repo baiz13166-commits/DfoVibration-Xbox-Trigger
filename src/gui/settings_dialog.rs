@@ -388,7 +388,12 @@ impl SorahkGui {
                 if self
                     .backend
                     .update_config(crate::ui_api::Commit::SaveConfigOnly, |c| {
+                        // These settings are edited from the trigger page.
+                        let trigger_rumble = c.trigger_rumble;
+                        let trigger_rumble_presets = std::mem::take(&mut c.trigger_rumble_presets);
                         *c = temp_config.clone();
+                        c.trigger_rumble = trigger_rumble;
+                        c.trigger_rumble_presets = trigger_rumble_presets;
                     })
                     .is_ok()
                 {

@@ -1,5 +1,12 @@
 # DfoVibration-V3 (原 SorahkDFO) — 交接文档 (HANDOFF)
 
+## 2026-12-07 · USB 直连与五槽配置
+
+- USB 通过 XInput 设备接口直发四马达报告。沿设备树确认物理 USB 设备，可识别 Windows 暴露的通用 PID 02FF 子设备。与 XInput 输入能唯一关联时启用直连，其他情况走 Windows.Gaming.Input。
+- 测试设备为 Xbox Series USB 手柄，用户确认独立的 LT、RT 震动均正常。
+- 五个槽位存入 Config.toml，写入成功再更新当前设置。保存和读取都不影响白名单。
+
+
 ## 2026-12-06 · Xbox 扳机曲线
 
 - 软件和图表共享同一套三点插值。按行程从小到大采样，拖点时保留每个点的身份。

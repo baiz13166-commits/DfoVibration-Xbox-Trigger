@@ -23,12 +23,39 @@ impl BackendService {
         });
     }
 
+    pub(crate) fn save_trigger_preset(&self, slot: usize, name: &str) -> anyhow::Result<()> {
+        self.cfg.update_config_saved(|config| {
+            let entry = config.trigger_rumble_presets.get_mut(slot)
+                .ok_or_else(|| anyhow::anyhow!("配置槽不存在"))?;
+            let name = name.trim();
+            anyhow::ensure!(!name.is_empty() && name.chars().count() <= 32, "请输入 1–32 个字符的配置名称");
+            *entry = crate::config::TriggerRumblePreset {
+                name: name.to_owned(),
+                settings: Some(config.trigger_rumble),
+            };
+            Ok(())
+        })
+    }
+
+    pub(crate) fn load_trigger_preset(&self, slot: usize) -> anyhow::Result<()> {
+        let settings = self.cfg.update_config_saved(|config| {
+            let settings = config.trigger_rumble_presets.get(slot)
+                .and_then(|entry| entry.settings)
+                .ok_or_else(|| anyhow::anyhow!("这个配置槽为空"))?;
+            config.trigger_rumble = settings;
+            Ok(settings)
+        })?;
+        self.app.apply_trigger_rumble(&settings);
+        Ok(())
+    }
+
     pub(crate) fn trigger_rumble_waiting_game(&self) -> bool {
         self.app.trigger_rumble_waiting_game.load(std::sync::atomic::Ordering::Relaxed)
     }
 
-    pub(crate) fn trigger_rumble_connected(&self) -> bool {
-        self.app.trigger_rumble_connected.load(std::sync::atomic::Ordering::Relaxed)
+    pub(crate) fn trigger_rumble_connection(&self) -> crate::ui_api::TriggerConnection {
+        let connection = self.app.trigger_rumble_connection.load(Relaxed);
+        crate::ui_api::TriggerConnection::from_raw(connection)
     }
     // ── 60 槽参数 (滑杆热路径：改 config → 镜像 → 去抖落盘) ─────────────
 
@@ -579,5 +606,47 @@ impl BackendService {
             .update_config(&self.app, Commit::Save, |c| c.vib_legacy_client = to_legacy)?;
         self.app.vib_legacy_client.store(to_legacy, Relaxed);
         Ok(had_saved)
+    }
+}
+
+#[cfg(test)]
+mod trigger_preset_tests {
+    use super::*;
+    use crate::config::{TRIGGER_PRESET_SLOTS, TriggerCurvePoint, TriggerRumbleMode};
+    use crate::state::AppState;
+    use std::sync::Arc;
+
+    #[test]
+    fn trigger_presets_save_both_sides_and_restore_runtime() {
+        let path = std::env::temp_dir().join(format!("dfo-trigger-presets-{}.toml", std::process::id()));
+        let mut config = AppConfig::default();
+        config.trigger_rumble.left.enabled = true;
+        config.trigger_rumble.left.release_ms = 150;
+        config.trigger_rumble.right.enabled = true;
+        config.trigger_rumble.right.mode = TriggerRumbleMode::Pulse;
+        config.trigger_rumble.right.pulse_ms = 230;
+        config.trigger_rumble.right.curve_points = Some([
+            TriggerCurvePoint { travel_pct: 0.0, strength_pct: 90.0 },
+            TriggerCurvePoint { travel_pct: 40.0, strength_pct: 60.0 },
+            TriggerCurvePoint { travel_pct: 100.0, strength_pct: 0.0 },
+        ]);
+        let saved = config.trigger_rumble;
+        let state = Arc::new(AppState::new(config.clone()).unwrap());
+        let backend = BackendService::new(state.clone(), config, path.to_str().unwrap());
+
+        assert!(backend.load_trigger_preset(0).is_err());
+        assert!(backend.save_trigger_preset(TRIGGER_PRESET_SLOTS, "越界").is_err());
+        assert!(backend.save_trigger_preset(0, " ").is_err());
+        for slot in 0..TRIGGER_PRESET_SLOTS {
+            backend.save_trigger_preset(slot, &format!(" 手感 {} ", slot + 1)).unwrap();
+        }
+        backend.update_trigger_rumble(Default::default());
+        backend.load_trigger_preset(4).unwrap();
+        assert_eq!(*crate::util::read_guard(&state.trigger_rumble_config), saved);
+        let restored = AppConfig::load_from_file(&path).unwrap();
+        assert_eq!(restored.trigger_rumble, saved);
+        assert_eq!(restored.trigger_rumble_presets[4].name, "手感 5");
+        assert!(restored.trigger_rumble_presets.iter().all(|entry| entry.settings == Some(saved)));
+        std::fs::remove_file(path).unwrap();
     }
 }
